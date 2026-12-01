@@ -1,0 +1,6 @@
+# sent_id = unlabelled
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+

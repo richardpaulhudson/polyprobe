@@ -1,0 +1,6 @@
+# text = 我喜欢狗。
+# sent_id = chinese-shared-lm-token
+1	我	我	PRON	_	_	2	nsubj	_	SpaceAfter=No
+2	喜欢	喜欢	VERB	_	_	0	root	_	SpaceAfter=No
+3	狗	狗	NOUN	_	_	2	obj	_	SpaceAfter=No
+4	。	。	PUNCT	_	_	2	punct	_	_

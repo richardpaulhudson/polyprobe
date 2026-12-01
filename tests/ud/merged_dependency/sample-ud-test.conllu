@@ -1,0 +1,7 @@
+# sent_id = merged
+# text = du pain
+1-2	du	_	_	_	_	_	_	_	_
+1	de	de	ADP	_	_	3	case	_	_
+2	le	le	DET	_	_	1	det	_	_
+3	pain	pain	NOUN	_	_	0	root	_	_
+

@@ -1,0 +1,48 @@
+# sent_id = 0
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 1
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 2
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 3
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 4
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 5
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 6
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+
+# sent_id = 7
+# text = Dogs run.
+1	Dogs	dog	NOUN	_	_	2	nsubj	_	_
+2	run	run	VERB	_	_	0	root	_	SpaceAfter=No
+3	.	.	PUNCT	_	_	2	punct	_	_
+

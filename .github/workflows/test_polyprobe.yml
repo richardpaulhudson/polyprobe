@@ -1,0 +1,72 @@
+name: Polyprobe Matrix Test
+
+on:
+  push:
+  workflow_dispatch:
+  pull_request:
+
+jobs:
+  checks:
+    name: Formatting and type checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Initialize Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip --no-cache-dir
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu --no-cache-dir
+          python -m pip install ".[plot]" --group dev --no-cache-dir
+
+      - name: Check formatting with Black
+        run: python -m black --check .
+
+      - name: Check types with mypy
+        run: python -m mypy . --strict
+
+  test-coreferee:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python_version }})
+    needs: checks
+
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python_version: '3.11'
+          - os: ubuntu-latest
+            python_version: '3.12'
+          - os: ubuntu-latest
+            python_version: '3.13'
+          - os: ubuntu-latest
+            python_version: '3.14'
+          - os: macos-latest
+            python_version: '3.13'
+          - os: windows-latest
+            python_version: '3.13'
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Initialize Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python_version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip --no-cache-dir
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu --no-cache-dir
+          python -m pip install ".[plot]" --group dev --no-cache-dir
+
+      - name: Run all tests that do not require downloading language models
+        run: python -m pytest tests -m "not model"

@@ -1,0 +1,6 @@
+# sent_id = enhanced-merged-dependency
+# text = du pain
+1-2	du	_	_	_	_	_	_	_	_
+1	de	de	ADP	_	_	3	case	3:case	_
+2	le	le	DET	_	_	1	det	1:det|3:det	_
+3	pain	pain	NOUN	_	_	0	root	0:root	_
