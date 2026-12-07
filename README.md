@@ -297,7 +297,7 @@ nsubj:  horse (3: 9) ->  fell (33: 38) (strictest met threshold: 80%)
 
 #### Relaxing the thresholds
 
-The same probe model can be used to recover `nsubj` and `obj` relationships from sentences in many, but [not all](#the-role-of-basic-word-order), of the [languages supported by Qwen3](https://qwen.ai/blog?id=qwen3). However, experience shows that findings for most of these languages only become visible at laxer thresholds than the best-F1 threshold identified for the English test split.
+The same probe model can be used to recover `nsubj` and `obj` relationships from sentences in many of the [languages supported by Qwen3](https://qwen.ai/blog?id=qwen3). However, experience shows that findings for most of these languages only become visible at laxer thresholds than the best-F1 threshold identified for the English test split.
 
 Start the example [console_other_langs.py](/examples/console_other_langs.py), which specifies a 95% threshold for both `nsubj` and `obj`:
 
@@ -478,7 +478,7 @@ nsubj:  siskonsa (24: 33) ->  söivät (33: 40) (strictest met threshold: 95%)
 obj:  omenaa (40: 47) ->  söivät (33: 40) (strictest met threshold: 95%)
 ```
 
-On the other hand, case markings do appear to be being picked up, albeit far from perfectly, where they contribute to the interpretation of a noun phrase as the subject or the object. The [unmarked constituent order](#the-role-of-basic-word-order) in German is subject-verb-object, but the subject and the object can be swapped for discourse reasons (emphasis). Remembering that the English probes have [only been trained](#22-the-stored-model) to pick up the subject-verb and the verb-object orders, the probes can be observed to be reacting to the different case endings in the following examples via the laxer met thresholds in the second example:
+On the other hand, case markings do appear to be being picked up, albeit far from perfectly, where they contribute to the interpretation of a noun phrase as the subject or the object. In the German examples below, the subject and object can exchange positions for discourse reasons (emphasis). Remembering that the English probes have [only been trained](#22-the-stored-model) to pick up the subject-verb and the verb-object orders, the probes can be observed to be reacting to the different case endings in the following examples via the laxer met thresholds in the second example:
 
 **German** (Indo-European / West Germanic)
 
@@ -559,57 +559,21 @@ obj:  father (15: 22) ->  saw (7: 11) (strictest met threshold: 20%)
 
 It might be expected that such tendencies will become more clearly visible with a probe trained specifically on German inputs, which is an area of [current research](#61-current-research).
 
-#### The role of basic word order
+#### Languages for which the console returns no findings
 
-Genealogical relatedness between languages does not appear to explain transferability in the above examples: the English-trained probes perform similarly for Chinese as for German or Spanish. However, what does appear much more strongly associated with transferability is the basic [word order](https://en.wikipedia.org/wiki/Word_order) of the languages concerned. Most languages have a standard order in which subject, verb, and object are expressed in an unmarked clause, and all the languages shown above for which relationships are picked up have basic word order subject-verb-object (**SVO**). (To be fully accurate, I would need to qualify this statement with a number of exceptions, but they are not central to the current argument.) 
+There are languages for which the probes recover relationships much less frequently than for those shown in the examples above: for Arabic, Basque, Bengali, Hindi, Irish, Punjabi, Telugu, Turkish and Welsh, the console showed nothing at all at the 95% recall setting calibrated for English for a number of example sentences.
 
-For the tested languages with basic word order verb-subject-object (**VSO**) (Arabic, Irish and Welsh) and subject-object-verb (**SOV**) (Basque, Bengali, Hindi, Punjabi, Telugu and Turkish), on the other hand, the probes essentially find nothing at all at the 95% recall setting calibrated for English. It is hard to overstate how strong this tendency appears to be: while the probes consistently find relationships for SVO languages with varying proportions of false positives and false negatives, you can copy in sentence after sentence for a language like Basque and retrieve absolutely nothing, neither correct nor incorrect.
+It is striking that all the languages in this list are commonly described as having basic word order subject-object-verb (**SOV**) or verb-subject-object (**VSO**), while most of the languages in the preceding sections for which the console recovered relationships are commonly described as having basic word order subject-verb-object (**SVO**), although Upper Sorbian has SOV order and the situation for German and Hungarian is not clear-cut.
 
-It is true that the English probes have [only been trained](#22-the-stored-model) to pick up the subject-verb and the verb-object orders, but SOV order contains a subject-verb relationship and VSO order contains a verb-object relationship, and many sentences in many languages will only contain these two constituents: the subject can be elided; and not all verbs take an object in the first place. Still, in the sentences I tried, no such pairs crossed the console cutoff. 
+This raised the question of whether basic word order might be a key factor in determining transfer. However, closer analysis gives a more varied picture. For Basque subjects preceding their verbs, the probe achieved only 0.94% average precision at 0.11% positive prevalence (see [2.5](#25-evaluating-the-model-with-universal-dependencies-treebanks)). On the other hand, for Welsh objects following their verbs, it achieved 27.35% average precision at 0.07% prevalence (316 positive pairs), even though none of the Welsh sentences I tried had produced a console finding at the English-calibrated cutoff. At present, then, the extent to which basic word order explains the variation across languages remains open.
 
-One possible confounding factor is that some of these languages (Basque and to some extent Hindi and Punjabi) use ergative marking, meaning that the **subject of an intransitive** verb receives the same case as the **object of a transitive** verb rather than as the **subject of a transitive** verb as in most other languages. However, we observed [above](#the-role-of-case-markings) that probes can recover semantic object relationships through different case markings provided that the underlying `nsubj` and `obj` roles remain consistent, and most of the languages tested do not exhibit ergative marking; what they do all have in common is non-SVO order.
-
-What is especially striking is that Welsh also permits the subject to be fronted into a superficially SVO-like construction for focus, but even here the probes do not pick anything up:
-
-**Welsh** (Indo-European / Celtic)
-
-"The dog saw the cat"
-|Gwelodd|y|ci|y|gath|
-|---|---|---|---|---|
-|saw|the|dog|the|cat|
-
-"The _dog_ saw the cat"
-|Y|ci|a|welodd|y|gath|
-|---|---|---|---|---|---|
-|the|dog|RELATIVE|saw|the|cat|
-
-```text
-Gwelodd y ci y gath.
-
-Nothing found
-
-Y ci a welodd y gath.
-
-Nothing found
-```
-
-It could be argued that the second Welsh example can be felt as a relative construction, but this is less the case than in the following English example, where the subject relationship between _dog_ and _saw_ **is** picked up at a relatively strict threshold (using [console.py](/examples/console.py) for English):
-
-```text
-It was the dog that saw the cat.
-
-nsubj:  dog (10: 14) ->  saw (19: 23) (strictest met threshold: 65%)
-nsubj:  that (14: 19) ->  saw (19: 23) (strictest met threshold: 55%)
-obj:  cat (27: 31) ->  saw (19: 23) (strictest met threshold: 15%)
-```
-
-The quantitative evaluation data in [2.5](#25-evaluating-the-model-with-universal-dependencies-treebanks) supports for Basque the supposition that the grammatical relationships are not being strongly distinguished from other pairs rather than being distinguished at a very lax threshold; whether or not this finding extends to the other languages listed above has yet to be investigated. Since Qwen3 clearly supports the tested VSO and SOV languages, a central area of [current research](#61-current-research) is where the grammatical relationships can be recovered for them and how the patterns differ depending on basic word order.
+Since Qwen3 clearly supports the languages listed above, finding out whether and where grammatical relationships can be recovered for them is a central area of [current research](#61-current-research). This includes looking at confounding factors such as possible differences between the annotation conventions used from language to language.
 
 ### 2.5 Evaluating the model with Universal Dependencies treebanks
 
 Downloading one or more [Universal Dependencies](https://universaldependencies.org/) treebanks to the local machine and modifying and running the example [evaluation script](/examples/evaluate.py) allows you to evaluate and plot the performance of the probes on one or more languages other than English. (Evaluation will be much quicker if your hardware includes some sort of accelerator — a GPU or, on Apple, MPS — but even running on CPU the script should complete in well less than an hour.) Both the log file containing the ['error analysis'](#13-methodological-notes) and the plots will be saved to whatever directory you specify in `OUTPUT_DIR`, which must already exist. Because the error analysis log lines have not been included in the model that ships with this repository for copyright reasons, you may also want to evaluate the English repository `UD_English-EWT` to recover them.
 
-The following example plot shows the average precision of the `nsubj` label model against German, Spanish, Chinese and Basque evaluation data. The Spanish figures are somewhat weaker than the original English performance, while the German and Chinese results are at once considerably weaker than the original English performance and strikingly similar to each other. On Basque `nsubj` pairs, the English-trained probe achieved only 0.94% AP at 0.11% positive prevalence. For comparison, the random-label control trained on layers 0–2 from [1.3](#13-methodological-notes) achieved 0.17% AP on randomized Basque labels. What accounts for the remaining difference from the baseline remains open.
+The following example plot shows the average precision of the `nsubj` label model against German, Spanish, Chinese and Basque evaluation data. The Spanish figures are somewhat weaker than the original English performance, while the German and Chinese results are at once considerably weaker than the original English performance and strikingly similar to each other. On Basque `nsubj` pairs, the English-trained probe achieved only 0.94% AP at 0.11% positive prevalence. For comparison, the random-label control trained on layers 0–2 from [1.3](#13-methodological-notes) achieved 0.17% AP on randomized Basque labels.
 
 
 ![Evaluation plot for label nsubj with order (0, 1) for German, Spanish, Chinese and Basque](/readme_assets/eval_nsubj-0-1.png)
@@ -1180,7 +1144,7 @@ I am currently researching the following areas and hope to publish a paper on th
 
 - possible explanations for probe 'errors' (see [above](#13-methodological-notes)), where these suggest a language model is interpreting a grammatical relationship differently from the way it has been used to label Universal Dependencies data;
 - where two or more individual-head models contribute significantly to a pooled model, possible characterisations of the grammatical relationship subtypes that each one is capturing;
-- the extent to which the same heads are associated with the same grammatical relationships across different languages, and especially the influence of [basic word order](#the-role-of-basic-word-order) on this;
+- the extent to which the same heads are associated with the same grammatical relationships across different languages, and especially the influence of [basic word order](#languages-for-which-the-console-returns-no-findings) on this;
 - any correspondences between the genealogical relationships of languages and the groups of heads associated with those languages;
 - the possibility that training a single model on data from multiple languages, by reducing the role of associated noise specific to the individual languages, might yield a "purer" model that concentrates more exclusively on the grammatical relationship, perhaps with a lower [head breadth](#13-methodological-notes);
 - situations where a probe trained on multiple languages from a given language family can recover grammatical relationships for a low-resource language from the same family that was not intentionally included in the language model's training data.
