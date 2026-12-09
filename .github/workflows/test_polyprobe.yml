@@ -31,7 +31,7 @@ jobs:
       - name: Check types with mypy
         run: python -m mypy . --strict
 
-  test-coreferee:
+  test-polyprobe:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python_version }})
     needs: checks
 
