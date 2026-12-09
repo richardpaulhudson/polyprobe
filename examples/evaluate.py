@@ -21,7 +21,7 @@ OUTPUT_DIR = ""  # path to which to write the log file and plots
 output_dir = Path(OUTPUT_DIR)
 with logging_to_file(output_dir / get_timestamped_log_filename()):
     manager = load_manager_and_model()
-    run_config = RunConfig(log_incorrect_examples=True)
+    run_config = RunConfig(log_diagnostic_examples=True)
     evaluation_dataset_source_config = EvaluationDatasetSourceConfig(
         dataset_configs=[
             # add the downloaded Universal Dependencies repo names
