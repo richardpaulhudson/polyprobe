@@ -130,22 +130,21 @@ class PolyprobeManager:
         return self.model
 
     def save_model(
-        self, filename: Path | str, save_incorrect_examples: bool = True
+        self, filename: Path | str, save_diagnostic_examples: bool = True
     ) -> None:
         """
         Saves the current model to a file.
 
-        save_incorrect_examples: whether or not to save the highest-scoring negative examples and lowest-scoring positive examples alongside evaluation statistics.
+        save_diagnostic_examples: whether or not to save all diagnostic example groups alongside evaluation statistics.
             Should be set to *False* if you intend to share the model and do not own the copyright on the training data.
         """
         if self.model is None:
             raise ValueError("There is no loaded model to save.")
         model_dict = self.model.to_dict()
-        if not save_incorrect_examples:
+        if not save_diagnostic_examples:
             for label_model in model_dict["label_models"]:
                 evaluation = label_model["test_evaluation"]
-                evaluation["highest_scoring_non_labelled_log_lines"] = []
-                evaluation["lowest_scoring_labelled_log_lines"] = []
+                evaluation["diagnostic_log_lines"] = {}
         torch.save(model_dict, filename)
         logger.info(f"Saved model to {filename}")
 

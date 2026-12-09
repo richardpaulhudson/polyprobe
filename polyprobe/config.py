@@ -21,9 +21,9 @@ class RunConfig:
     max_heads_to_pool: the maximum top n heads for which to generate pooled evaluation results.
     log_recall_percent_stats: *True* if detailed stats on the rank fraction and precision at each available recall percent value
         for each head are required, otherwise *False*.
-    log_incorrect_examples: whether the highest-scoring negative and the lowest-scoring positive examples should be logged along with the
-        evaluation statistics.
-    max_wrong_examples_to_return: the maximum number of positive and negative examples to show, if log_incorrect_examples is *True*.
+    log_diagnostic_examples: whether to log diagnostic examples alongside evaluation statistics.
+    num_diagnostic_examples_per_group: examples per score group. Classes with fewer than three times this many
+        examples are shown in full.
     seed: a seed for sampling sentences from dataset sources and for shuffling when creating the train/eval/test split.
     show_progress: whether or not to display a tqdm progress bar.
     """
@@ -32,8 +32,8 @@ class RunConfig:
     specified_maximum_tensor_mebibytes: int | None = None
     max_heads_to_pool: int = 100
     log_recall_percent_stats: bool = True
-    log_incorrect_examples: bool = True
-    max_wrong_examples_to_return: int = 5
+    log_diagnostic_examples: bool = True
+    num_diagnostic_examples_per_group: int = 5
     seed: int = 4711
     show_progress: bool = True
 
@@ -47,8 +47,8 @@ class RunConfig:
             and self.specified_maximum_tensor_mebibytes <= 0
         ):
             raise ValueError("specified_maximum_tensor_mebibytes must be positive.")
-        if self.max_wrong_examples_to_return <= 0:
-            raise ValueError("max_wrong_examples_to_return must be positive.")
+        if self.num_diagnostic_examples_per_group <= 0:
+            raise ValueError("num_diagnostic_examples_per_group must be positive.")
 
 
 @dataclass

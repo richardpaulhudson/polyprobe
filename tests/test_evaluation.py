@@ -207,7 +207,7 @@ def test_mean_pooling_recall_statistics(
 def test_lowest_scoring_labelled_examples_are_limited_to_two(
     passthrough_evaluation: PolyprobeLabelEvaluation,
 ) -> None:
-    assert passthrough_evaluation.lowest_scoring_labelled_log_lines == [
+    assert passthrough_evaluation.diagnostic_log_lines["Lowest scoring labelled"] == [
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ed (20: 22)",
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ed (20: 22)",
     ]
@@ -217,7 +217,9 @@ def test_lowest_scoring_labelled_examples_are_limited_to_two(
 def test_highest_scoring_non_labelled_examples_are_limited_to_two(
     passthrough_evaluation: PolyprobeLabelEvaluation,
 ) -> None:
-    assert passthrough_evaluation.highest_scoring_non_labelled_log_lines == [
+    assert passthrough_evaluation.diagnostic_log_lines[
+        "Highest scoring non-labelled"
+    ] == [
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ef (30: 32)",
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ef (30: 32)",
     ]
@@ -280,6 +282,15 @@ def test_single_piece_evaluation_log_lines(
     english_nonsense: DocumentPieceList,
     single_nsubj_targets: tuple[list[Tensor], list[Tensor]],
 ) -> None:
+    index_tuples_list, truths_list = single_nsubj_targets
+    evaluation = label_evaluator.evaluate_label_model_at_selected_pooling(
+        evaluated_model.label_models[0],
+        english_nonsense.pieces,
+        index_tuples_list,
+        truths_list,
+        False,
+        "",
+    )
     expected_log_lines = [
         "Best f1: 100.00%; precision at best f1: 100.00%; recall at best f1: 100.00%; rank fraction at best f1: 1.37%",
         "Average precision: 100.00%; ROC-AUC: 1.0000; normalized median positive rank score: 1.0000; num positive index tuples: 1; positive prevalence: 1.37%",
@@ -290,18 +301,15 @@ def test_single_piece_evaluation_log_lines(
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ef (30: 32)",
         "(0—36) The brewrif surprissed the fwoefinwo: iss (17: 20) -> ed (20: 22)",
         "",
-        "Lowest scoring labelled:",
+        "Median scoring non-labelled:",
+        *evaluation.diagnostic_log_lines["Median scoring non-labelled"],
+        "",
+        "Lowest scoring non-labelled:",
+        *evaluation.diagnostic_log_lines["Lowest scoring non-labelled"],
+        "",
+        "All labelled:",
         "(0—36) The brewrif surprissed the fwoefinwo: rif (8: 11) -> ed (20: 22)",
     ]
-    index_tuples_list, truths_list = single_nsubj_targets
-    evaluation = label_evaluator.evaluate_label_model_at_selected_pooling(
-        evaluated_model.label_models[0],
-        english_nonsense.pieces,
-        index_tuples_list,
-        truths_list,
-        False,
-        "",
-    )
     assert (
         label_evaluator.get_label_model_evaluation_log_lines(evaluation)
         == expected_log_lines
@@ -330,10 +338,10 @@ def test_diagnostic_examples_render_relationship_order(
     expected_negative: str,
     expected_positive: str,
 ) -> None:
-    metric_evaluator.run_config.max_wrong_examples_to_return = 1
+    metric_evaluator.run_config.num_diagnostic_examples_per_group = 1
     piece = english_nonsense.pieces[0]
 
-    negatives, positives = metric_evaluator._get_diagnostic_examples(
+    (groups,) = metric_evaluator._get_diagnostic_examples(
         pieces=[piece],
         index_tuples_list=[torch.tensor([[2, 5], [2, 9]], dtype=torch.long)],
         sorted_truths=torch.tensor([[0.0, 1.0]]),
@@ -342,5 +350,51 @@ def test_diagnostic_examples_render_relationship_order(
     )
 
     prefix = "(0—36) The brewrif surprissed the fwoefinwo: "
-    assert negatives == [[prefix + expected_negative]]
-    assert positives == [[prefix + expected_positive]]
+    assert groups["All non-labelled"] == [prefix + expected_negative]
+    assert groups["All labelled"] == [prefix + expected_positive]
+
+
+def test_diagnostic_ranks_by_class_and_evaluation(
+    metric_evaluator: LabelEvaluator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    metric_evaluator.run_config.num_diagnostic_examples_per_group = 2
+    monkeypatch.setattr(
+        metric_evaluator,
+        "_get_example_reprs",
+        lambda refs, order: [str(indices[0]) for _, indices in refs],
+    )
+    indices = torch.arange(14)
+    rows = torch.stack([indices, indices.flip(0)])
+    forward, reverse = metric_evaluator._get_diagnostic_examples(
+        [Mock()], [indices[:, None]], (rows % 2) * (rows < 12), rows, (0,)
+    )
+    assert forward == {
+        "Highest scoring non-labelled": ["0", "2"],
+        "Median scoring non-labelled": ["6", "8"],
+        "Lowest scoring non-labelled": ["13", "12"],
+        "Highest scoring labelled": ["1", "3"],
+        "Median scoring labelled": ["5", "7"],
+        "Lowest scoring labelled": ["11", "9"],
+    }
+    assert reverse["Highest scoring labelled"] == ["11", "9"]
+    assert reverse["Median scoring non-labelled"] == ["8", "6"]
+
+
+def test_diagnostic_default_cutoff(
+    metric_evaluator: LabelEvaluator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        metric_evaluator,
+        "_get_example_reprs",
+        lambda refs, order: [str(indices[0]) for _, indices in refs],
+    )
+    indices = torch.arange(29)
+    (groups,) = metric_evaluator._get_diagnostic_examples(
+        [Mock()], [indices[:, None]], (indices < 14)[None, :], indices[None, :], (0,)
+    )
+    assert groups == {
+        "All labelled": list(map(str, range(14))),
+        "Highest scoring non-labelled": list(map(str, range(14, 19))),
+        "Median scoring non-labelled": list(map(str, range(19, 24))),
+        "Lowest scoring non-labelled": list(map(str, range(28, 23, -1))),
+    }

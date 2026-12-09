@@ -41,8 +41,7 @@ class PolyprobeLabelEvaluation:
     epoch: the epoch at which training stopped, where the evaluation was generated for a single head during training, otherwise -1.
     score: the score assigned to the evaluation, where a higher score indicates better predictive capability. -1.0 indicates that no score has yet been set or that
         the evaluation is not being used in a train/dev context.
-    highest_scoring_non_labelled_log_lines: diagnostic examples where non-labelled index tuples received the highest scores.
-    lowest_scoring_labelled_log_lines: diagnostic examples where labelled index tuples received the lowest scores.
+    diagnostic_log_lines: example sentences grouped by label status and score rank.
     """
 
     num_index_tuples: int
@@ -61,8 +60,7 @@ class PolyprobeLabelEvaluation:
     head_nums: list[int] = field(default_factory=list)
     epoch: int = -1
     score: float = -1.0
-    highest_scoring_non_labelled_log_lines: list[str] = field(default_factory=list)
-    lowest_scoring_labelled_log_lines: list[str] = field(default_factory=list)
+    diagnostic_log_lines: dict[str, list[str]] = field(default_factory=dict)
 
     def get_short_repr(self) -> str:
         return f"AP: {self.average_precision * 100:.2f}%; ROC-AUC: {self.roc_auc:.4f}; best f1: {self.best_f1 * 100:.2f}%"
@@ -104,6 +102,20 @@ class PolyprobeLabelEvaluation:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PolyprobeLabelEvaluation":
+        diagnostics = data.get("diagnostic_log_lines")
+        if diagnostics is None:
+            # Older models stored just the two most error-prone groups.
+            diagnostics = {
+                name: data[key]
+                for name, key in (
+                    (
+                        "Highest scoring non-labelled",
+                        "highest_scoring_non_labelled_log_lines",
+                    ),
+                    ("Lowest scoring labelled", "lowest_scoring_labelled_log_lines"),
+                )
+                if data.get(key)
+            }
         return cls(
             num_index_tuples=data["num_index_tuples"],
             num_positive_index_tuples=data["num_positive_index_tuples"],
@@ -123,10 +135,7 @@ class PolyprobeLabelEvaluation:
             head_nums=data["head_nums"],
             epoch=data["epoch"],
             score=data["score"],
-            highest_scoring_non_labelled_log_lines=data[
-                "highest_scoring_non_labelled_log_lines"
-            ],
-            lowest_scoring_labelled_log_lines=data["lowest_scoring_labelled_log_lines"],
+            diagnostic_log_lines=diagnostics,
         )
 
     @property

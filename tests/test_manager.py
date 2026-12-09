@@ -287,6 +287,26 @@ def test_load_rejects_different_lm_even_without_setting_model(
     from_dict.assert_not_called()
 
 
+def test_save_without_examples(
+    unit_manager: PolyprobeManager,
+    synthetic_label_evaluation: PolyprobeLabelEvaluation,
+    tmp_path: Path,
+) -> None:
+    model = make_model(synthetic_label_evaluation)
+    evaluation = model.label_models[0].test_evaluation
+    evaluation.diagnostic_log_lines = {"All labelled": ["private"]}
+    unit_manager.set_model(model)
+    path = tmp_path / "redacted.pt"
+    unit_manager.save_model(path, save_diagnostic_examples=False)
+    assert (
+        unit_manager.load_model(path)
+        .label_models[0]
+        .test_evaluation.diagnostic_log_lines
+        == {}
+    )
+    assert evaluation.diagnostic_log_lines == {"All labelled": ["private"]}
+
+
 def test_save_and_load_model_round_trip(
     unit_manager: PolyprobeManager,
     synthetic_label_evaluation: PolyprobeLabelEvaluation,

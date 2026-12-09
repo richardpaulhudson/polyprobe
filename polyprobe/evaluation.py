@@ -34,8 +34,6 @@ logger = logging.getLogger(__name__)
 class LabelEvaluator:
     """
     Evaluates the performance of models during or after training.
-
-    max_wrong_examples_to_return: the maximum number of positive and negative examples to show.
     """
 
     def __init__(
@@ -489,20 +487,13 @@ class LabelEvaluator:
         sorted_logits, sorted_idxs = torch.sort(logits, dim=1, descending=True)
         sorted_truths = truths[sorted_idxs]
         evaluations = self._evaluate_results(sorted_logits, sorted_truths, num_pos)
-        highest_scoring_non_labelled_log_lines, lowest_scoring_labelled_log_lines = (
-            self._get_diagnostic_examples(
-                pieces, index_tuples_list, sorted_truths, sorted_idxs, label_model.order
-            )
+        diagnostics = self._get_diagnostic_examples(
+            pieces, index_tuples_list, sorted_truths, sorted_idxs, label_model.order
         )
         for idx, evaluation in enumerate(evaluations):
             if scorer is not None:
                 scorer.score_label_evaluation(evaluation)
-            evaluation.highest_scoring_non_labelled_log_lines = (
-                highest_scoring_non_labelled_log_lines[idx]
-            )
-            evaluation.lowest_scoring_labelled_log_lines = (
-                lowest_scoring_labelled_log_lines[idx]
-            )
+            evaluation.diagnostic_log_lines = diagnostics[idx]
         return evaluations
 
     def _get_logits(
@@ -563,13 +554,9 @@ class LabelEvaluator:
                 self.run_config.log_recall_percent_stats
             )
         )
-        if self.run_config.log_incorrect_examples:
-            log_lines.append("")
-            log_lines.append("Highest scoring non-labelled:")
-            log_lines.extend(label_evaluation.highest_scoring_non_labelled_log_lines)
-            log_lines.append("")
-            log_lines.append("Lowest scoring labelled:")
-            log_lines.extend(label_evaluation.lowest_scoring_labelled_log_lines)
+        if self.run_config.log_diagnostic_examples:
+            for name, lines in label_evaluation.diagnostic_log_lines.items():
+                log_lines.extend(["", f"{name}:", *lines])
         return log_lines
 
     def _evaluate_results(
@@ -809,17 +796,8 @@ class LabelEvaluator:
         sorted_truths: Tensor,
         sorted_idxs: Tensor,
         order: tuple[int, ...],
-    ) -> tuple[
-        list[list[str]],
-        list[list[str]],
-    ]:
-        """
-        Return diagnostic examples for each evaluated model or pooling prefix.
-
-        Each row of sorted_truths and sorted_idxs represents one evaluated model.
-        For each row, returns log lines detailing the highest-scoring negative examples
-        and the lowest-scoring positive examples.
-        """
+    ) -> list[dict[str, list[str]]]:
+        """Group each evaluation's examples by label status and score rank."""
         if sorted_truths.ndim != 2 or sorted_idxs.ndim != 2:
             raise ValueError(
                 "sorted_truths and sorted_idxs must both be two-dimensional."
@@ -847,89 +825,30 @@ class LabelEvaluator:
                 f"len(index_tuples_list)={len(index_tuples_list)}"
             )
 
-        max_examples = self.run_config.max_wrong_examples_to_return
+        n = self.run_config.num_diagnostic_examples_per_group
+        diagnostics: list[dict[str, list[str]]] = [{} for _ in range(num_evaluations)]
+        if not n or not num_evaluations:
+            return diagnostics
 
-        if max_examples == 0:
-            return (
-                [[] for _ in range(num_evaluations)],
-                [[] for _ in range(num_evaluations)],
-            )
-
-        # Every row contains the same truth values, only in a different order.
-        num_pos = int(sorted_truths[0].sum().item())
-        num_neg = num_index_tuples - num_pos
-
-        num_positive_examples = min(max_examples, num_pos)
-        num_negative_examples = min(max_examples, num_neg)
-
-        positions = (
-            torch.arange(
-                num_index_tuples,
-                device=sorted_truths.device,
-            )
-            .unsqueeze(0)
-            .expand(num_evaluations, -1)
-        )
-
-        # Highest-scoring negatives are the negative examples occurring at the
-        # earliest positions in each score-sorted row.
-        negative_positions = positions.masked_fill(
-            sorted_truths != 0,
-            num_index_tuples,
-        )
-        highest_negative_positions = negative_positions.topk(
-            num_negative_examples,
-            dim=1,
-            largest=False,
-            sorted=True,
-        ).values
-        highest_negative_idxs = torch.gather(
-            sorted_idxs,
-            dim=1,
-            index=highest_negative_positions,
-        )
-
-        # Lowest-scoring positives are the positive examples occurring at the
-        # latest positions in each score-sorted row.
-        positive_positions = positions.masked_fill(
-            sorted_truths != 1,
-            -1,
-        )
-        lowest_positive_positions = positive_positions.topk(
-            num_positive_examples,
-            dim=1,
-            largest=True,
-            sorted=True,
-        ).values
-        lowest_positive_idxs = torch.gather(
-            sorted_idxs,
-            dim=1,
-            index=lowest_positive_positions,
-        )
-
-        highest_negative_idxs_list = highest_negative_idxs.cpu().tolist()
-        lowest_positive_idxs_list = lowest_positive_idxs.cpu().tolist()
-
-        highest_scoring_non_labelled_log_lines = [
-            self._get_example_reprs(
-                [pair_refs[idx] for idx in row],
-                order,
-            )
-            for row in highest_negative_idxs_list
-        ]
-
-        lowest_scoring_labelled_log_lines = [
-            self._get_example_reprs(
-                [pair_refs[idx] for idx in row],
-                order,
-            )
-            for row in lowest_positive_idxs_list
-        ]
-
-        return (
-            highest_scoring_non_labelled_log_lines,
-            lowest_scoring_labelled_log_lines,
-        )
+        for truth, label in ((0, "non-labelled"), (1, "labelled")):
+            # Rows rank the same candidates, so each has the same class counts.
+            ranked = sorted_idxs[sorted_truths == truth].reshape(num_evaluations, -1)
+            count = ranked.shape[1]
+            if count < 3 * n:
+                groups = {f"All {label}": ranked}
+            else:
+                start = (count - n) // 2
+                groups = {
+                    f"Highest scoring {label}": ranked[:, :n],
+                    f"Median scoring {label}": ranked[:, start : start + n],
+                    f"Lowest scoring {label}": ranked[:, -n:].flip(1),
+                }
+            for name, indices in groups.items():
+                for result, row in zip(diagnostics, indices.tolist()):
+                    result[name] = self._get_example_reprs(
+                        [pair_refs[idx] for idx in row], order
+                    )
+        return diagnostics
 
     def _get_example_reprs(
         self,

@@ -63,4 +63,4 @@ with logging_to_file(output_dir / get_timestamped_log_filename()):
         manager.merge_model(relationships_model)
 
     if subword_model is not None or relationships_model is not None:
-        manager.save_model(output_dir / MODEL_FILENAME, save_incorrect_examples=True)
+        manager.save_model(output_dir / MODEL_FILENAME, save_diagnostic_examples=True)

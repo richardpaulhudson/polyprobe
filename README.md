@@ -81,7 +81,7 @@ obj:  cat (15: 19) ->  saw (7: 11) (strictest met threshold: 15%)
 
 Normally when training statistical models there is little question that a higher score is better. When a model is being trained to interpret a second model, however, this is not necessarily the case: a score of 60% where the 40% of 'errors' have some clearly identifiable difference from the 60% of 'hits' is often more informative than a score of 85% where there is nothing interesting to say about the remaining 15%. In the grammatical dependency case, we are not training the probes in order to output the dependencies — there are already well-established and much simpler models able to do that — but rather to gain insight into how the main language model is processing them.
 
-Unfortunately, although predictive performance is not our objective, we still need some quantitative predictive criterion to optimise and select models: the training optimiser needs a hill to climb, and we need at least a crude means of measuring whether our probes are learning anything. At the same time, to enable a more nuanced qualitative 'error analysis' (for want of a better term), Polyprobe outputs examples of the lowest-scoring 'false negatives' and the highest-scoring 'false positives' whenever a model is evaluated.
+Unfortunately, although predictive performance is not our objective, we still need some quantitative predictive criterion to optimise and select models: the training optimiser needs a hill to climb, and we need at least a crude means of measuring whether our probes are learning anything. At the same time, to enable a more nuanced qualitative 'error analysis' (for want of a better term), Polyprobe shows examples from the top, middle and bottom of the score ranking for both labelled and non-labelled index tuples. This lets you compare likely errors with typical examples and confident predictions.
 
 Note that Polyprobe trains simple binary classifiers where each index tuple is considered in isolation; there is no competition between index tuples within a document piece and no softmax layer. In the grammatical dependency case, this stands in contrast to a lot of previous work that had training targets like 'select the token from these tokens that is the head of some other token'. The much simpler, but at the same time more exacting, training target preferred by Polyprobe was motivated firstly by a desire to align the probing task more directly with the directional information flow of causal decoder models. Secondly, not all training data (indeed, not even all Universal Dependencies training data) is structured as trees, and even where it is structured as trees, 'error analysis' may well suggest that the language model is not seeing it as such (see [2.3](#23-testing-with-english-sentences)).
 
@@ -639,7 +639,7 @@ Constructing a manager loads the language model to probe; it begins its lifecycl
 |---|---|---|
 |`set_model(model)`|`PolyprobeModel`|Sets the probe model and activates it.|
 |`merge_model(second_model)`|`PolyprobeModel`|Combines probe models for the same language model with distinct `(label, order)` pairs and activates the result. Uses the current model's description and the longer list of head metadata, favoring the current list on a tie.|
-|`save_model(filename, save_incorrect_examples=True)`|`None`|Saves the active model to a `Path` or string filename using PyTorch; pass `save_incorrect_examples=False` if you intend to share the model and do not own the copyright on, or do not wish to share, the training data.|
+|`save_model(filename, save_diagnostic_examples=True)`|`None`|Saves the active model to a `Path` or string filename using PyTorch; pass `save_diagnostic_examples=False` if you intend to share the model and do not own the copyright on, or do not wish to share, the training data.|
 |`load_model(filename, set=True)`|`PolyprobeModel`|Loads a probe model on to CPU with PyTorch's weights-only loader; pass `set=False` to load it without making it active. Only load files from sources you trust.|
 
 #### `train()`
@@ -717,8 +717,8 @@ Provides settings shared by `train()` and `evaluate()`, including document encod
 |`specified_maximum_tensor_mebibytes`|`int \| None`|`None`|Maximum memory the process may attempt to allocate to tensors, in MiB. Where `None`, the runtime estimates the budget from available CPU or shared memory and, where applicable, CUDA memory.|
 |`max_heads_to_pool`|`int`|`100`|Maximum number of top-ranked heads to include in pooled evaluation results.|
 |`log_recall_percent_stats`|`bool`|`True`|Determines whether or not to log rank fraction and precision for each head at every available recall percentage.|
-|`log_incorrect_examples`|`bool`|`True`|Determines whether or not to log the highest-scoring negative examples and lowest-scoring positive examples alongside evaluation statistics.|
-|`max_wrong_examples_to_return`|`int`|`5`|Caps the positive and negative examples shown when incorrect-example logging is enabled.|
+|`log_diagnostic_examples`|`bool`|`True`|Log all diagnostic groups alongside evaluation statistics.|
+|`num_diagnostic_examples_per_group`|`int`|`5`|Number of examples per score group. Smaller classes are returned in full as described below.|
 |`seed`|`int`|`4711`|Seed for sentence sampling and shuffling when creating the training, evaluation, and test splits.|
 |`show_progress`|`bool`|`True`|Display `tqdm` progress bars.|
 
@@ -859,8 +859,16 @@ Stores evaluation metrics and diagnostics. Precision, recall, F1, and rank fract
 |`head_nums`|`list[int]`|`[]`|Indices of the evaluated heads; the default empty list is only used during generation.|
 |`epoch`|`int`|`-1`|Stopping epoch for a single-head training evaluation, or `-1` if this instance relates to more than one head.|
 |`score`|`float`|`-1.0`|Score assigned to the evaluation, or `-1` if none has yet been assigned.|
-|`highest_scoring_non_labelled_log_lines`|`list[str]`|`[]`|Diagnostics for the highest-scoring negative tuples.|
-|`lowest_scoring_labelled_log_lines`|`list[str]`|`[]`|Diagnostics for the lowest-scoring positive tuples.|
+|`diagnostic_log_lines`|`dict[str, list[str]]`|`{}`|Diagnostic headings mapped to lists of sentences with the scored spans marked.|
+
+Polyprobe ranks non-labelled and labelled index tuples separately. A sentence may appear more than once if it contains several candidates. For each class, `n` is `num_diagnostic_examples_per_group` (default 5).
+
+* With at least `3 × n` candidates, each class has three groups of `n` examples. For example, `Highest scoring labelled` starts with the highest score, `Median scoring labelled` shows the middle ranks in descending order and `Lowest scoring labelled` starts with the lowest score. The corresponding non-labelled headings end in `non-labelled`.
+* With fewer than `3 × n` candidates, the class has one group, `All labelled` or `All non-labelled`, in descending score order.
+
+Earlier versions of Polyprobe stored diagnostic log lines in two separate fields `highest_scoring_non_labelled_log_lines` and `lowest_scoring_labelled_log_lines`. For backwards compatibility, where such log lines are present in a saved model, Polyprobe loads them into `diagnostic_log_lines` under `Highest scoring non-labelled` and `Lowest scoring labelled`.
+
+Pass `save_diagnostic_examples=False` to `save_model` to omit all groups from the saved model.
 
 ### 4.4 Externally implementable abstractions
 
@@ -1114,7 +1122,7 @@ Scores according to ROC-AUC, i.e. the fraction of all positive–negative index-
 
 ## 5. Training a new model
 
-The example script [train.py](/examples/train.py) shows how to train a new model. Note that model training is not feasible without an accelerator — either a GPU or, on Apple hardware, MPS (see [3.3](#33-accelerators-cuda--mps)). To generate the example model used in [2](#2-getting-started), clone `UD_English-EWT`, set `UNIVERSAL_DEPENDENCIES_DIR` to its parent directory, set `OUTPUT_DIR` to some existing directory, and run the script with the predefined configuration parameters: the log files, the model itself and the plots will all be saved to the directory specified as the value of `OUTPUT_DIR`. The log files will contain the 'error analyses' described in [1.3](#13-methodological-notes); it was not possible to reproduce them within the repository because of copyright restrictions relating to the analysed sentences. The script as it stands will also include the 'error analyses' in the persisted model unless you set [`save_incorrect_examples=False`](#model-lifecycle)
+The example script [train.py](/examples/train.py) shows how to train a new model. Note that model training is not feasible without an accelerator — either a GPU or, on Apple hardware, MPS (see [3.3](#33-accelerators-cuda--mps)). To generate the example model used in [2](#2-getting-started), clone `UD_English-EWT`, set `UNIVERSAL_DEPENDENCIES_DIR` to its parent directory, set `OUTPUT_DIR` to some existing directory, and run the script with the predefined configuration parameters: the log files, the model itself and the plots will all be saved to the directory specified as the value of `OUTPUT_DIR`. The log files will contain the 'error analyses' described in [1.3](#13-methodological-notes); it was not possible to reproduce them within the repository because of copyright restrictions relating to the analysed sentences. The script as it stands will also include the 'error analyses' in the persisted model unless you set [`save_diagnostic_examples=False`](#model-lifecycle)
 
 Feel free, referring to [4](#4-api-reference), to change any of the parameters to generate something new. Readers are especially encouraged to change the language model being probed, since the reasons for choosing Qwen3-4B, which are explained below, are largely irrelevant if you train a model for your own use and do not intend to publish the results. You can try any of the four models listed below or any other model with one of the supported [architectures](#architectureencoders), or indeed implement and [pass in](#41-manager) your own architecture encoder to cover any other architecture. 
 

@@ -348,8 +348,8 @@ def label_evaluator(
         initial_document_encoding_batch_size=100,
         specified_maximum_tensor_mebibytes=10000000,
         log_recall_percent_stats=True,
-        log_incorrect_examples=True,
-        max_wrong_examples_to_return=2,
+        log_diagnostic_examples=True,
+        num_diagnostic_examples_per_group=2,
     )
     return LabelEvaluator(
         registry,

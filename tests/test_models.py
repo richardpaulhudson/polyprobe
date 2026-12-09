@@ -65,11 +65,27 @@ def test_evaluation_dictionary_round_trip() -> None:
     original.head_nums = [2, 0]
     original.epoch = 8
     original.score = 0.625
-    original.highest_scoring_non_labelled_log_lines = ["false positive"]
-    original.lowest_scoring_labelled_log_lines = ["false negative"]
+    original.diagnostic_log_lines = {"Median scoring labelled": ["middle"]}
     restored = PolyprobeLabelEvaluation.from_dict(original.to_dict())
     assert restored == original
     assert restored is not original
+
+
+def test_label_model_loads_legacy_examples() -> None:
+    data = _label_model().to_dict()
+    evaluation = data["test_evaluation"]
+    del evaluation["diagnostic_log_lines"]
+    evaluation["highest_scoring_non_labelled_log_lines"] = ["negative"]
+    evaluation["lowest_scoring_labelled_log_lines"] = ["positive"]
+    restored = PolyprobeLabelModel.from_dict(data)
+    assert restored.test_evaluation.diagnostic_log_lines == {
+        "Highest scoring non-labelled": ["negative"],
+        "Lowest scoring labelled": ["positive"],
+    }
+    assert (
+        "highest_scoring_non_labelled_log_lines"
+        not in restored.test_evaluation.to_dict()
+    )
 
 
 @pytest.mark.parametrize("description", [None, "test model"])
@@ -237,11 +253,9 @@ def test_get_overall_stats_log_lines(
 def test_evaluation_default_lists_are_independent() -> None:
     first, second = make_evaluation(), make_evaluation()
     first.head_nums.append(1)
-    first.highest_scoring_non_labelled_log_lines.append("false positive")
-    first.lowest_scoring_labelled_log_lines.append("false negative")
+    first.diagnostic_log_lines["All labelled"] = ["positive"]
     assert second.head_nums == []
-    assert second.highest_scoring_non_labelled_log_lines == []
-    assert second.lowest_scoring_labelled_log_lines == []
+    assert second.diagnostic_log_lines == {}
 
 
 def test_label_model_default_dictionaries_are_independent() -> None:
