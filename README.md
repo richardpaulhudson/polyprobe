@@ -423,7 +423,7 @@ obj:  ябълка (42: 49) ->  изядоха (25: 33) (strictest met threshold
 
 #### Languages not officially supported by Qwen3
 
-One relationship is successfully recovered for Upper Sorbian, which is not officially supported by Qwen3. It is an open question whether or not Qwen3 inadvertently saw Upper Sorbian material during training or whether or not it is picking up the relationship by analogy to the many other Slavic languages it does support, much in the same way that language models tend to be insensitive to spelling mistakes:
+One relationship is successfully recovered for Upper Sorbian, which is not officially supported by Qwen3. It remains an open question how much this reflects exposure to Upper Sorbian during training and how much it reflects generalisation from the many other Slavic languages Qwen3 supports. (The word order in this example is grammatically correct but somewhat marked. I deliberately chose it to match the subject–verb and verb–object orders on which the English probes were trained.)
 
 **Upper Sorbian** (Indo-European / West Slavic)
 |Hłodne|dźěćo|a|jeho|sotra|stej|zjědłoj|zelene|jabłuko|
