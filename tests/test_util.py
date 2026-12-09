@@ -388,7 +388,8 @@ def test_label_model_description_uses_selected_heads() -> None:
 
 @pytest.mark.parametrize("label", ["nsubj", "subject/nominal", "主語"])
 def test_plot_filenames_stay_in_output_directory(tmp_path: Path, label: str) -> None:
-    pytest.importorskip("matplotlib")
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
     model = Mock(spec=PolyprobeLabelModel)
     model.label = label
     model.order = (0, 1)
